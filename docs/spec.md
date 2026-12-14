@@ -20,6 +20,9 @@ have everything deleted automatically when the poll is done.
 | `/` | Create poll | Anyone |
 | `/p/{pollId}` | Vote + results | Anyone with the share link |
 | `/admin#{adminToken}` | Manage poll | Whoever holds the admin link |
+| `/b/new` | Create retro board (section 6) | Anyone |
+| `/b/{boardId}` | Retro board | Anyone with the share link |
+| `/b/admin#{adminToken}` | Manage retro board | Whoever holds the admin link |
 | anything else | Not found | — |
 
 ### 1.2 Creating a poll
@@ -302,6 +305,7 @@ not the client, and `X-Forwarded-For` can be partly forged by the caller. Instea
 | `DYNAMODB_URL` | unset | Endpoint override for DynamoDB Local |
 | `POLLS_TABLE` | `flashpoll-polls` | |
 | `VOTES_TABLE` | `flashpoll-votes` | |
+| `BOARDS_TABLE` | `flashpoll-boards` | Retro boards (section 6.5) |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated; empty disables CORS |
 | `CLIENT_IP_HEADER` | unset | Header holding the client IP (`CloudFront-Viewer-Address` in AWS) |
 | `ORIGIN_VERIFY_SECRET` | unset | Required `X-Origin-Verify` value (set by Terraform in AWS) |
@@ -334,6 +338,195 @@ Terraform in `infrastructure/` (runbook in `infrastructure/README.md`):
 | **4 — IaC & polish** | All AWS resources in Terraform; GitHub Actions for test, plan, deploy; architecture diagram and write-up. | Clean `terraform apply` from scratch; CI deploys on merge to `master`. |
 
 Phase 4's Terraform work is being pulled forward to deploy Phase 1.
+
+---
+
+## 6. Retro boards
+
+A second kind of board: a small group (about 5–30 people) posts short cards into columns,
+comments on them and votes. Same principles as polls: no accounts, two links, server-enforced
+rules, deleted by TTL.
+
+### 6.1 Creating a board
+
+From `/`, the creator switches from **Poll** to **Retro board** (`/b/new`).
+
+| Field | Rule |
+|---|---|
+| Title | 1–200 characters after trimming |
+| Note | Optional, 0–1000 characters. Shown as plain text at the top of the board. |
+| Columns | 2–6 columns, each 1–40 characters, unique (case-insensitive). Default: Keep / Change / Try Next Time / Needs. Rename, add, remove and reorder before creating; fixed afterwards. |
+| Allow anonymous cards | Default on |
+| Votes per participant | 1–10, default 5 |
+| Expiry | 7, 14 or 30 days, default 14 |
+
+Like polls, creating returns a **share link** `/b/{boardId}` and an **admin link**
+`/b/admin#{adminToken}`, shown once. Board IDs are 12 URL-safe characters (72 bits), longer
+than poll IDs because the share link grants write access.
+
+### 6.2 Participating
+
+- **Participant ID**: the same random per-browser `X-Voter-Token` polls use. The server only
+  stores a per-board SHA-256 of it, as `owner` on cards/comments and as the participant item key.
+- **Display name**: optional, 1–40 characters, stored only in the browser and sent with each
+  card or comment that isn't anonymous.
+- **Cards**: 1–280 characters of plain text (newlines allowed, other control characters
+  rejected). If the board allows anonymous cards, "Post anonymously" is available; otherwise a
+  display name is required. Participants can edit and delete their own cards while the board is open.
+- **Comments**: 1–280 characters on any card, same anonymous rule. Comments can't be edited.
+- **Votes**: up to the board's limit per participant, at most one per card, removable while the
+  board is open. Votes on a card that is later deleted are given back.
+- **Anonymity**: an anonymous card or comment has `author: null` in every response and
+  "Anonymous" in exports. No response ever includes a participant ID, its hash, or the name of
+  an anonymous author.
+
+**Limits** (anti-abuse, server-enforced, `429 limit_reached`):
+
+| Limit | Value |
+|---|---|
+| Cards per participant per board | 30 |
+| Comments per participant per board | 60 |
+| Writes per client IP per board (cards, edits, comments, votes) | 500 |
+| Cards per board | 200 |
+| Comments per board | 500 |
+
+The IP limit is deliberately generous: volunteers at one field share Wi-Fi or a carrier NAT.
+Cross-board abuse (many boards from one IP) is left to the Phase 3 WAF.
+
+### 6.3 Board lifecycle
+
+```
+open ──(admin locks)──▶ locked ──(admin unlocks)──▶ open
+  │                        │
+  └──(expires_at)──────────┴──▶ closed ──(24h grace)──▶ deleted
+```
+
+- **Open**: cards, edits, comments and votes accepted.
+- **Locked**: read-only for participants; reversible by the admin.
+- **Closed**: `expires_at` passed. Read-only; the admin can still export during the 24-hour grace period.
+- **Deleted**: by TTL at `expires_at + 24h`, or immediately by the admin.
+
+**Hide votes until locked** (admin setting, default off): while the board is open, participants
+see their own votes but no counts (`votes: null`). Counts appear once it is locked or closed.
+The admin always sees counts.
+
+### 6.4 API
+
+Same error body (2.1) and headers (2.2). `X-Voter-Token` is required on every participant
+write and on `/me`.
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `POST /api/boards` → 201 | — | Create. Returns `board_id`, `admin_token`, `share_url`, `admin_url`, `expires_at`. |
+| `GET /api/boards/{id}` | — | Public snapshot. Identical for every caller, so CloudFront can cache it (6.6). |
+| `GET /api/boards/{id}/me` | voter | `{votes: [cardId], votes_left, my_cards: [cardId]}` |
+| `POST /api/boards/{id}/cards` → 201 | voter | `{column_id, text, author_name, anonymous}` → card |
+| `PATCH /api/boards/{id}/cards/{cardId}` | voter, owner | `{text}` → card |
+| `DELETE /api/boards/{id}/cards/{cardId}` → 204 | voter, owner | Also deletes its comments |
+| `POST /api/boards/{id}/cards/{cardId}/comments` → 201 | voter | `{text, author_name, anonymous}` → comment |
+| `PUT /api/boards/{id}/cards/{cardId}/vote` | voter | Vote (idempotent) → `/me` body |
+| `DELETE /api/boards/{id}/cards/{cardId}/vote` | voter | Remove vote (idempotent) → `/me` body |
+| `GET /api/admin/board` | admin | Snapshot with counts, plus `locked`, `hide_votes`, `deletes_at` |
+| `POST /api/admin/board/lock`, `/unlock` | admin | → admin view |
+| `PATCH /api/admin/board` | admin | `{hide_votes}` → admin view |
+| `DELETE /api/admin/board/cards/{cardId}` → 204 | admin | Moderate (any state) |
+| `DELETE /api/admin/board/cards/{cardId}/comments/{commentId}` → 204 | admin | Moderate |
+| `GET /api/admin/board/export?format=csv\|md` | admin | File download |
+| `DELETE /api/admin/board` → 204 | admin | Delete now |
+
+Snapshot:
+
+```json
+{
+  "board_id": "Xk3_9aQzLm2P",
+  "title": "Dec 13 Softball Clinic: what should we do differently?",
+  "note": "About the event, not people.",
+  "columns": [{ "id": "c0", "name": "Keep" }, { "id": "c1", "name": "Change" }],
+  "allow_anonymous": true,
+  "votes_per_participant": 5,
+  "created_at": "…", "expires_at": "…",
+  "status": "open",            // "open" | "locked" | "closed"
+  "votes_hidden": false,
+  "cards": [{
+    "card_id": "aB3dE5fG", "column_id": "c0", "text": "Stations were great",
+    "author": null,            // null = Anonymous
+    "created_at": "…", "edited": false,
+    "votes": 3,                // null while votes are hidden
+    "comments": [{ "comment_id": "…", "text": "…", "author": "Sam", "created_at": "…" }]
+  }]
+}
+```
+
+New error codes: `board_not_found` (404), `card_not_found` (404), `comment_not_found` (404),
+`not_owner` (403), `board_locked` (409), `board_closed` (409), `vote_limit_reached` (409),
+`limit_reached` (429).
+
+**Exports** (admin, any state). Cards sorted by votes, highest first, within each column;
+anonymous authors are "Anonymous".
+
+- CSV: `Column,Card text,Author,Votes,Comments`. Comments are `Author: text`, one per line in
+  the cell. Cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading `'` so spreadsheets
+  don't run them as formulas.
+- Markdown: `# Title`, the note as a quote, then `## Column` sections with
+  `- **N votes** · text — Author` and comments indented beneath. Markdown syntax in user text
+  is escaped.
+
+### 6.5 Data model: `boards` table
+
+One table, PK `board_id` (S) + SK `sk` (S), TTL on `ttl`. Every item carries the board's `ttl`
+(`expires_at + 86400`). No GSI.
+
+| `board_id` | `sk` | Attributes |
+|---|---|---|
+| `{id}` | `meta` | `title`, `note`, `columns`, `allow_anonymous`, `votes_per_participant`, `admin_token_hash`, `created_at` |
+| `{id}` | `state` | `locked`, `hide_votes`, `expires_at`, `card_count`, `comment_count`. Small, because every write conditions on it. |
+| `{id}` | `card#{cardId}` | `column_id`, `text`, `author_name` (absent if anonymous), `owner`, `created_at`, `edited_at` |
+| `{id}` | `card#{cardId}#cm#{commentId}` | `text`, `author_name`, `owner`, `created_at` |
+| `{id}` | `p#{hash}` | Participant: `votes` (string set of card IDs), `cards` (set), `card_posts`, `comment_posts`, `ver` |
+| `{id}` | `ip#{hash}` | `writes` count for the per-IP limit |
+| `admin#{tokenHash}` | `meta` | `target` = board ID. Admin lookup without a GSI, strongly consistent. |
+
+`hash` = SHA-256 of `{boardId}:{value}`, as for poll voters.
+
+**Writes** are single `TransactWriteItems` calls: the `state` update (board exists, not locked,
+not expired, under the board cap), the participant and IP counters, and the card/comment
+itself. Concurrent writes that collide on `state` (`TransactionConflict`) are retried.
+
+**Votes** use optimistic concurrency on the participant item: read it, count votes on cards
+that still exist, and if under the limit write the new set with condition `ver = :seen`, in
+one transaction with a check that the card exists and the board is open. Concurrent votes from
+one participant can't exceed the limit: the loser re-reads and re-checks.
+
+**Admin auth**: look up `admin#{sha256(token)}`, then compare the board's stored hash with
+`hmac.compare_digest`.
+
+**Delete now** removes the admin pointer, `meta` and `state` first (the board is gone to every
+caller at once), then batch-deletes the remaining items within the request's time budget.
+Anything left is unreachable and expires by TTL.
+
+### 6.6 Live updates and cost
+
+Board pages poll the snapshot every 5 seconds while the user is active, back off to every
+60 seconds after 2 minutes without interaction, and pause in hidden tabs. A Refresh button
+fetches on demand, and the client re-fetches right after its own writes.
+
+A board snapshot is a `Query` over the whole partition (about 7 RCU for a busy 30-person board).
+Thirty phones polling every 5 seconds would far exceed the free-tier capacity, so:
+
+- the snapshot response is the same for every caller and sends `Cache-Control: public, max-age=2`;
+- CloudFront has a `/api/boards/*` behavior with a cache policy that follows the origin's
+  `Cache-Control` (default TTL 0, max 5 s), keyed on the path and a `fresh` query parameter.
+  All other `/api/boards/*` responses send `Cache-Control: no-store`;
+- after its own write, a client fetches `?fresh=<random>` (a strongly consistent read) so it
+  sees its change immediately.
+
+The origin then sees roughly one snapshot read every 2 seconds per board, however many phones
+are open.
+
+### 6.7 Out of scope
+
+Accounts, AI summaries or grouping, attachments, rich text, email notifications, editing
+columns after creation, moving cards between columns.
 
 ---
 
