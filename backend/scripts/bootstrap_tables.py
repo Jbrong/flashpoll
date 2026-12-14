@@ -26,8 +26,9 @@ def main() -> None:
     client = boto3.client(
         "dynamodb", region_name=settings.aws_region, endpoint_url=settings.dynamodb_url
     )
-    created = create_tables(client, settings.polls_table, settings.votes_table)
-    for name in (settings.polls_table, settings.votes_table):
+    names = (settings.polls_table, settings.votes_table, settings.boards_table)
+    created = create_tables(client, *names)
+    for name in names:
         print(f"{name}: {'created' if name in created else 'already exists'}")
 
 

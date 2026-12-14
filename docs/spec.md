@@ -479,7 +479,7 @@ One table, PK `board_id` (S) + SK `sk` (S), TTL on `ttl`. Every item carries the
 | `board_id` | `sk` | Attributes |
 |---|---|---|
 | `{id}` | `meta` | `title`, `note`, `columns`, `allow_anonymous`, `votes_per_participant`, `admin_token_hash`, `created_at` |
-| `{id}` | `state` | `locked`, `hide_votes`, `expires_at`, `card_count`, `comment_count`. Small, because every write conditions on it. |
+| `{id}` | `state` | `locked`, `hide_votes`, `expires_at`, `card_count`, `comment_count`, plus copies of `allow_anonymous`, `votes_per_participant` and the column IDs. Small, because every write reads it and conditions on it. |
 | `{id}` | `card#{cardId}` | `column_id`, `text`, `author_name` (absent if anonymous), `owner`, `created_at`, `edited_at` |
 | `{id}` | `card#{cardId}#cm#{commentId}` | `text`, `author_name`, `owner`, `created_at` |
 | `{id}` | `p#{hash}` | Participant: `votes` (string set of card IDs), `cards` (set), `card_posts`, `comment_posts`, `ver` |
