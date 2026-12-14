@@ -45,7 +45,7 @@ The full product and API spec lives in [`docs/spec.md`](docs/spec.md).
 Flashpoll runs on a fully serverless AWS stack — intentionally different from traditional containerized architectures to demonstrate range.
 
 ```
-User → Route 53 → CloudFront → S3 (React frontend)
+User → Cloudflare DNS → CloudFront → S3 (React frontend)
                       ↓
               Lambda function URL (/api/*)
                       ↓
@@ -58,7 +58,7 @@ User → Route 53 → CloudFront → S3 (React frontend)
 
 | Service | Purpose |
 |---|---|
-| Route 53 | Domain + DNS for flashpoll.dev |
+| Cloudflare | Domain + DNS for flashpoll.dev (DNS-only, not proxied) |
 | S3 + CloudFront | Static React frontend, global CDN |
 | Lambda function URL | API endpoint behind CloudFront — free, unlike API Gateway |
 | *(Phase 2)* | Real-time results push — design must fit the free tier |

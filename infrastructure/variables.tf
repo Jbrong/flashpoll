@@ -11,7 +11,7 @@ variable "environment" {
 }
 
 variable "domain_name" {
-  description = "Apex domain served by CloudFront. Must have a public Route 53 hosted zone in this account."
+  description = "Apex domain served by CloudFront. Must be an active zone in the Cloudflare account the API token can reach."
   type        = string
   default     = "flashpoll.dev"
 }

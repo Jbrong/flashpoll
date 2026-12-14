@@ -21,3 +21,7 @@ provider "aws" {
     tags = local.tags
   }
 }
+
+# Manages DNS records in the existing Cloudflare zone. Reads the API token from
+# CLOUDFLARE_API_TOKEN (Zone > DNS > Edit and Zone > Zone > Read, for this zone only).
+provider "cloudflare" {}

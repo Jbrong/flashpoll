@@ -4,7 +4,7 @@ Terraform for everything in AWS. One stack (`./`) plus a one-time state bootstra
 (`./bootstrap`).
 
 ```
-Route 53 ─▶ CloudFront ─┬─ /*      ─▶ S3 (private, Origin Access Control)
+Cloudflare DNS ─▶ CloudFront ─┬─ /*      ─▶ S3 (private, Origin Access Control)
   (ACM cert,            │            + viewer-request function: SPA routing, www → apex
    security headers)    └─ /api/*  ─▶ Lambda function URL
                                        (FastAPI via Mangum, python3.13 arm64)
@@ -35,15 +35,21 @@ Route 53 ─▶ CloudFront ─┬─ /*      ─▶ S3 (private, Origin Access C
 - AWS CLI v2, signed in to the target account with an admin-capable **non-root** identity
   (IAM Identity Center / SSO profile recommended): `aws sts get-caller-identity`
 - Terraform ≥ 1.10, Python 3.13 + pipenv, Node 20+
-- A **public Route 53 hosted zone for `flashpoll.dev` in the same account**. Check:
+- `flashpoll.dev` as an active zone in **Cloudflare**, and a Cloudflare API token scoped to
+  that zone with **Zone → DNS → Edit** and **Zone → Zone → Read**
+  (My Profile → API Tokens → Create Token). Export it before running Terraform:
 
   ```bash
-  aws route53 list-hosted-zones-by-name --dns-name flashpoll.dev --max-items 1
+  export CLOUDFLARE_API_TOKEN=...
   ```
 
-  If the domain was registered through Route 53 the zone already exists. If it was
-  registered elsewhere, create the zone and point the registrar's name servers at it
-  first — the certificate can't validate until DNS resolves through Route 53.
+  Terraform creates the ACM validation records and the `flashpoll.dev` / `www` CNAMEs to
+  CloudFront. Before the first apply, delete any existing records at the apex or `www` in
+  the Cloudflare dashboard (they'd conflict), and if the zone has CAA records, make sure one
+  allows `amazon.com`.
+
+  The records are **DNS-only (grey cloud)**. Don't switch them to proxied: CloudFront would
+  then see Cloudflare's IPs instead of voters', which breaks one-vote-per-network.
 
 ### 1. State bucket (once per account)
 
@@ -140,7 +146,7 @@ The stack is built to run on AWS's **always-free** allowances, which never expir
 
 What is **not** free:
 
-- **Route 53 hosted zone: $0.50/month**, plus the yearly `.dev` domain renewal (~$12–15).
+- The yearly `.dev` domain renewal at Cloudflare (~$12). DNS on Cloudflare is free.
 - **S3**: storage is a few hundred KB, so cents at most; it's only "free" during the
   12-month / credits period.
 - Anything past the allowances above. Set `budget_alert_email`: it creates a budget that

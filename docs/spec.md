@@ -318,7 +318,7 @@ Terraform in `infrastructure/` (runbook in `infrastructure/README.md`):
   Mangum. The URL is public but useless without CloudFront's origin secret.
 - **DynamoDB** tables as in section 3, **provisioned** capacity sized inside the always-free
   tier (21 RCU / 21 WCU total), TTL enabled, deletion protection on.
-- **Cost target: the AWS always-free tier.** The only fixed cost is the Route 53 hosted zone.
+- **Cost target: the AWS always-free tier.** DNS is on Cloudflare (free), so the only fixed cost is the domain renewal.
   A budget alert fires on the first cent of spend.
 - Terraform state in a versioned, encrypted S3 bucket with native locking.
 

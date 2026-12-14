@@ -7,6 +7,9 @@ terraform {
       source                = "hashicorp/aws"
       configuration_aliases = [aws.us_east_1]
     }
+    cloudflare = {
+      source = "cloudflare/cloudflare"
+    }
   }
 }
 
@@ -14,9 +17,11 @@ locals {
   aliases = var.include_www ? [var.domain_name, "www.${var.domain_name}"] : [var.domain_name]
 }
 
-data "aws_route53_zone" "this" {
-  name         = var.domain_name
-  private_zone = false
+# DNS is hosted on Cloudflare. The API token comes from CLOUDFLARE_API_TOKEN.
+data "cloudflare_zone" "this" {
+  filter = {
+    name = var.domain_name
+  }
 }
 
 # --- Bucket (private; only CloudFront can read it) ----------------------------
@@ -87,23 +92,25 @@ resource "aws_acm_certificate" "site" {
   }
 }
 
-resource "aws_route53_record" "cert_validation" {
+# ACM gives FQDNs with a trailing dot; Cloudflare stores names and targets without one.
+resource "cloudflare_dns_record" "cert_validation" {
   for_each = {
     for option in aws_acm_certificate.site.domain_validation_options : option.domain_name => option
   }
 
-  zone_id         = data.aws_route53_zone.this.zone_id
-  name            = each.value.resource_record_name
-  type            = each.value.resource_record_type
-  records         = [each.value.resource_record_value]
-  ttl             = 300
-  allow_overwrite = true
+  zone_id = data.cloudflare_zone.this.id
+  name    = trimsuffix(each.value.resource_record_name, ".")
+  type    = each.value.resource_record_type
+  content = trimsuffix(each.value.resource_record_value, ".")
+  ttl     = 60
+  proxied = false
+  comment = "ACM validation for ${var.name_prefix} (Terraform)"
 }
 
 resource "aws_acm_certificate_validation" "site" {
   provider                = aws.us_east_1
   certificate_arn         = aws_acm_certificate.site.arn
-  validation_record_fqdns = [for record in aws_route53_record.cert_validation : record.fqdn]
+  validation_record_fqdns = [for record in cloudflare_dns_record.cert_validation : record.name]
 }
 
 # --- Policies -----------------------------------------------------------------
@@ -260,21 +267,17 @@ resource "aws_cloudfront_distribution" "site" {
 
 # --- DNS ----------------------------------------------------------------------
 
-resource "aws_route53_record" "alias" {
-  for_each = {
-    for pair in setproduct(local.aliases, ["A", "AAAA"]) : "${pair[0]}-${pair[1]}" => {
-      name = pair[0]
-      type = pair[1]
-    }
-  }
+# Plain CNAMEs to CloudFront (Cloudflare flattens the one at the apex). They must stay
+# DNS-only: proxying through Cloudflare would put a second CDN in front, and CloudFront would
+# then see Cloudflare's IPs as the viewer address, breaking one-vote-per-network.
+resource "cloudflare_dns_record" "site" {
+  for_each = toset(local.aliases)
 
-  zone_id = data.aws_route53_zone.this.zone_id
-  name    = each.value.name
-  type    = each.value.type
-
-  alias {
-    name                   = aws_cloudfront_distribution.site.domain_name
-    zone_id                = aws_cloudfront_distribution.site.hosted_zone_id
-    evaluate_target_health = false
-  }
+  zone_id = data.cloudflare_zone.this.id
+  name    = each.value
+  type    = "CNAME"
+  content = aws_cloudfront_distribution.site.domain_name
+  ttl     = 300
+  proxied = false
+  comment = "${var.name_prefix} CloudFront (Terraform)"
 }
