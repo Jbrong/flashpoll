@@ -1,8 +1,11 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 
 export default function Layout() {
+  // Boards have several columns side by side on wide screens; give them the room.
+  const { pathname } = useLocation();
+  const wide = pathname.startsWith('/b/') && pathname !== '/b/new';
   return (
-    <div className="shell">
+    <div className={`shell${wide ? ' wide' : ''}`}>
       <header className="site-header">
         <Link to="/" className="brand" aria-label="Flashpoll home">
           <img src="/logo.png" alt="Flashpoll" width="160" height="36" />
@@ -12,7 +15,7 @@ export default function Layout() {
         <Outlet />
       </main>
       <footer className="site-footer">
-        No accounts. Polls delete themselves after they close.
+        No accounts. Polls and boards delete themselves after they close.
       </footer>
     </div>
   );

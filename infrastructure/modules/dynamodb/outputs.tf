@@ -5,3 +5,7 @@ output "polls_table" {
 output "votes_table" {
   value = { name = aws_dynamodb_table.votes.name, arn = aws_dynamodb_table.votes.arn }
 }
+
+output "boards_table" {
+  value = { name = aws_dynamodb_table.boards.name, arn = aws_dynamodb_table.boards.arn }
+}

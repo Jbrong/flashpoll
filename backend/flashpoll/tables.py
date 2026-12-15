@@ -44,11 +44,28 @@ def votes_table(name: str) -> dict:
     }
 
 
-def create_tables(client, polls_name: str, votes_name: str) -> list[str]:
+def boards_table(name: str) -> dict:
+    """Retro boards (docs/spec.md, 6.5): every item of a board shares its partition."""
+    return {
+        "TableName": name,
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+            {"AttributeName": "board_id", "AttributeType": "S"},
+            {"AttributeName": "sk", "AttributeType": "S"},
+        ],
+        "KeySchema": [
+            {"AttributeName": "board_id", "KeyType": "HASH"},
+            {"AttributeName": "sk", "KeyType": "RANGE"},
+        ],
+    }
+
+
+def create_tables(client, polls_name: str, votes_name: str, boards_name: str) -> list[str]:
     """Create any missing tables and enable TTL. Returns the names it created."""
     existing = set(client.list_tables()["TableNames"])
     created = []
-    for definition in (polls_table(polls_name), votes_table(votes_name)):
+    definitions = (polls_table(polls_name), votes_table(votes_name), boards_table(boards_name))
+    for definition in definitions:
         name = definition["TableName"]
         if name in existing:
             continue

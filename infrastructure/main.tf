@@ -1,5 +1,17 @@
 locals {
   name = "flashpoll-${var.environment}"
+  # prod lives in the default workspace; every other environment in its own workspace.
+  expected_workspace = var.environment == "prod" ? "default" : var.environment
+}
+
+# Refuse to plan staging variables against prod state, or the other way round.
+resource "terraform_data" "workspace_guard" {
+  lifecycle {
+    precondition {
+      condition     = terraform.workspace == local.expected_workspace
+      error_message = "environment = \"${var.environment}\" must be planned in workspace \"${local.expected_workspace}\", not \"${terraform.workspace}\". Run: terraform workspace select ${local.expected_workspace}"
+    }
+  }
 }
 
 module "data" {
@@ -26,6 +38,7 @@ module "api" {
   app_url              = "https://${var.domain_name}"
   polls_table          = module.data.polls_table
   votes_table          = module.data.votes_table
+  boards_table         = module.data.boards_table
   origin_verify_secret = random_password.origin_verify.result
   log_retention_days   = var.log_retention_days
 }
@@ -40,6 +53,7 @@ module "site" {
 
   name_prefix          = local.name
   domain_name          = var.domain_name
+  zone_name            = var.zone_name == "" ? var.domain_name : var.zone_name
   include_www          = var.include_www
   api_domain           = module.api.api_domain
   origin_verify_secret = random_password.origin_verify.result

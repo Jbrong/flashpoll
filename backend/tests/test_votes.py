@@ -1,9 +1,5 @@
 import pytest
-from conftest import SETTINGS, VOTER_A, VOTER_B, vote
-from fastapi.testclient import TestClient
-
-from flashpoll.config import Settings
-from flashpoll.main import create_app
+from conftest import VOTER_A, VOTER_B, vote
 
 
 def results(client, poll_id, voter=None):
@@ -66,12 +62,6 @@ def test_one_per_browser_requires_voter_token(client, make_poll):
     response = vote(client, poll["poll_id"], 0)
     assert response.status_code == 422
     assert "X-Voter-Token" in response.json()["error"]["message"]
-
-
-@pytest.fixture
-def proxied_client(aws, frozen_clock):
-    settings = Settings(**{**SETTINGS.__dict__, "client_ip_header": "CloudFront-Viewer-Address"})
-    return TestClient(create_app(settings), raise_server_exceptions=False)
 
 
 def test_one_per_ip(proxied_client, make_poll):

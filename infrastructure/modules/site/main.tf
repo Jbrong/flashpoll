@@ -20,7 +20,7 @@ locals {
 # DNS is hosted on Cloudflare. The API token comes from CLOUDFLARE_API_TOKEN.
 data "cloudflare_zone" "this" {
   filter = {
-    name = var.domain_name
+    name = var.zone_name
   }
 }
 
@@ -121,6 +121,38 @@ data "aws_cloudfront_cache_policy" "optimized" {
 
 data "aws_cloudfront_cache_policy" "disabled" {
   name = "Managed-CachingDisabled"
+}
+
+# Retro board snapshots: the API marks the public snapshot `Cache-Control: public, max-age=2`
+# and everything else no-store, and this policy follows the origin. Thirty phones polling a
+# board then cost the API about one read every 2 seconds instead of six a second
+# (docs/spec.md, 6.6). Only the path and `fresh` (sent after a participant's own change)
+# are in the cache key; no headers or cookies, so one participant's request can't shape
+# another's response.
+resource "aws_cloudfront_cache_policy" "board_snapshot" {
+  name        = "${var.name_prefix}-board-snapshot"
+  comment     = "Origin-controlled, at most 5 s"
+  min_ttl     = 0
+  default_ttl = 0
+  max_ttl     = 5
+
+  parameters_in_cache_key_and_forwarded_to_origin {
+    enable_accept_encoding_brotli = true
+    enable_accept_encoding_gzip   = true
+
+    headers_config {
+      header_behavior = "none"
+    }
+    cookies_config {
+      cookie_behavior = "none"
+    }
+    query_strings_config {
+      query_string_behavior = "whitelist"
+      query_strings {
+        items = ["fresh"]
+      }
+    }
+  }
 }
 
 # Forward only what the API reads. CloudFront-Viewer-Address is set by CloudFront itself
@@ -238,6 +270,21 @@ resource "aws_cloudfront_distribution" "site" {
       event_type   = "viewer-request"
       function_arn = aws_cloudfront_function.viewer_request.arn
     }
+  }
+
+  # Before /api/*: CloudFront uses the first matching pattern. Writes pass straight through
+  # (only GET/HEAD are cached), and the origin request policy still forwards the voter and
+  # admin headers, just without making them part of the cache key.
+  ordered_cache_behavior {
+    path_pattern               = "/api/boards/*"
+    target_origin_id           = "api"
+    viewer_protocol_policy     = "https-only"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = aws_cloudfront_cache_policy.board_snapshot.id
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.api.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
   }
 
   ordered_cache_behavior {

@@ -1,7 +1,7 @@
 import { type ChangeEvent, type FormEvent, useState } from 'react';
-import { Link } from 'react-router-dom';
-import CopyField from '../components/CopyField';
+import CreatedLinks from '../components/CreatedLinks';
 import ErrorMessage from '../components/ErrorMessage';
+import KindSwitch from '../components/KindSwitch';
 import { api, toError } from '../lib/api';
 import { VISIBILITY_LABELS, VOTE_CONTROL_LABELS } from '../lib/labels';
 import { formatDateTime } from '../lib/time';
@@ -126,36 +126,27 @@ export default function CreatePollPage() {
 
   if (created) {
     return (
-      <div className="created">
-        <h1>Your poll is live</h1>
-        <p className="muted">Voting closes {formatDateTime(created.expires_at)}.</p>
-        <CopyField label="Share link" value={created.share_url} hint="Send this to voters." />
-        <CopyField
-          label="Admin link"
-          value={created.admin_url}
-          hint="Keep this private. It's the only way to manage the poll, and it can't be recovered."
-        />
-        <div className="actions">
-          <Link to={`/p/${created.poll_id}`} className="button">
-            Open poll
-          </Link>
-          <button
-            type="button"
-            className="button secondary"
-            onClick={() => {
-              setCreated(null);
-              setForm(INITIAL_FORM);
-            }}
-          >
-            Create another
-          </button>
-        </div>
-      </div>
+      <CreatedLinks
+        title="Your poll is live"
+        subtitle={`Voting closes ${formatDateTime(created.expires_at)}.`}
+        shareUrl={created.share_url}
+        shareHint="Send this to voters."
+        adminUrl={created.admin_url}
+        adminHint="Keep this private. It's the only way to manage the poll, and it can't be recovered."
+        openPath={`/p/${created.poll_id}`}
+        openLabel="Open poll"
+        resetLabel="Create another"
+        onReset={() => {
+          setCreated(null);
+          setForm(INITIAL_FORM);
+        }}
+      />
     );
   }
 
   return (
     <form onSubmit={submit} noValidate>
+      <KindSwitch />
       <h1>Create a poll</h1>
 
       <div className="field">
@@ -165,7 +156,7 @@ export default function CreatePollPage() {
           value={form.question}
           onChange={update('question')}
           maxLength={200}
-          placeholder="What should we have for lunch?"
+          placeholder="Which day works best for the team meeting?"
           autoFocus
         />
       </div>

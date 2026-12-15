@@ -38,6 +38,49 @@ class ResultsHidden(ApiError):
         super().__init__(403, "results_hidden", "Results are not visible yet")
 
 
+class BoardNotFound(ApiError):
+    def __init__(self):
+        super().__init__(404, "board_not_found", "Board not found")
+
+
+class CardNotFound(ApiError):
+    def __init__(self):
+        super().__init__(404, "card_not_found", "That card no longer exists")
+
+
+class CommentNotFound(ApiError):
+    def __init__(self):
+        super().__init__(404, "comment_not_found", "That comment no longer exists")
+
+
+class NotOwner(ApiError):
+    def __init__(self):
+        super().__init__(403, "not_owner", "You can only change your own cards")
+
+
+class BoardLocked(ApiError):
+    def __init__(self):
+        super().__init__(409, "board_locked", "This board is locked")
+
+
+class BoardClosed(ApiError):
+    def __init__(self):
+        super().__init__(409, "board_closed", "This board has closed")
+
+
+class VoteLimitReached(ApiError):
+    def __init__(self, limit: int):
+        noun = "vote" if limit == 1 else "votes"
+        super().__init__(
+            409, "vote_limit_reached", f"You've used all {limit} {noun}. Remove one to vote again."
+        )
+
+
+class LimitReached(ApiError):
+    def __init__(self, message: str):
+        super().__init__(429, "limit_reached", message)
+
+
 class Forbidden(ApiError):
     def __init__(self):
         super().__init__(403, "forbidden", "Requests must come through flashpoll.dev")

@@ -464,3 +464,408 @@ a:focus-visible,
     border-top: 1px solid var(--border);
   }
 }
+
+/* --- retro boards ------------------------------------------------------- */
+
+.shell.wide {
+  max-width: 1200px;
+}
+
+textarea {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  resize: vertical;
+}
+
+textarea:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+input.narrow {
+  width: 96px;
+}
+
+.optional {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.lede {
+  margin: 0 0 20px;
+}
+
+.kind-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.kind-switch a {
+  padding: 9px 4px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--navy);
+  text-decoration: none;
+}
+
+.kind-switch a + a {
+  border-left: 1px solid var(--border);
+}
+
+.kind-switch a[aria-current='page'] {
+  background: var(--navy);
+  color: #fff;
+}
+
+.segmented.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.column-editor {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.icon-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.checkbox {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkbox > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.checkbox input {
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  flex: none;
+  accent-color: var(--navy);
+}
+
+.checkbox.inline {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 500;
+  margin: 0;
+}
+
+.checkbox.inline input {
+  margin: 0;
+}
+
+.save-callout {
+  background: #fff4e8;
+  border: 1px solid #f6c48f;
+  color: #7a3a00;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-weight: 600;
+}
+
+.button.small {
+  padding: 6px 12px;
+  font-size: 0.9rem;
+}
+
+.actions.tight {
+  margin-top: 8px;
+  gap: 8px;
+}
+
+.board-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+  border-left: 4px solid var(--orange);
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin: 0 0 16px;
+}
+
+.board-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.votes-left {
+  margin: 0;
+}
+
+.name-control {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.name-control strong {
+  color: var(--text);
+}
+
+.name-form {
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+}
+
+.name-form .hint {
+  margin-bottom: 8px;
+}
+
+.name-row {
+  display: flex;
+  gap: 8px;
+}
+
+.name-row input {
+  min-width: 0;
+}
+
+/* Columns: tabs on phones, a grid from 768px (see BoardColumns). */
+.tablist {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding-bottom: 4px;
+  margin: 0 -4px 12px;
+  padding-left: 4px;
+}
+
+.tablist [role='tab'] {
+  flex: none;
+  scroll-snap-align: start;
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--navy);
+  cursor: pointer;
+  min-height: 40px;
+}
+
+.tablist [role='tab'][aria-selected='true'] {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+
+.count {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(29 58 126 / 0.1);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+[aria-selected='true'] .count {
+  background: rgb(255 255 255 / 0.25);
+}
+
+.board-grid {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+.board-column {
+  min-width: 0;
+}
+
+.board-grid .board-column {
+  background: var(--bg);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+
+.column-title {
+  font-size: 1rem;
+  color: var(--navy);
+  margin: 0 0 10px;
+}
+
+.empty-column {
+  margin: 4px 0 12px;
+}
+
+.card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.board-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.board-card.mine {
+  border-left: 4px solid var(--blue);
+}
+
+.card-text,
+.comment-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.card-byline {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.tag {
+  background: rgb(21 101 216 / 0.1);
+  color: var(--blue);
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 0 6px;
+  font-size: 0.75rem;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 10px;
+}
+
+.vote-button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--navy);
+  background: var(--surface);
+  color: var(--navy);
+  cursor: pointer;
+}
+
+.vote-button.voted {
+  background: var(--navy);
+  color: #fff;
+}
+
+.vote-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.vote-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.link-button.danger-link {
+  color: var(--danger);
+}
+
+.link-button:disabled {
+  opacity: 0.5;
+}
+
+.confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.comments {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.comments ul {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.comments li {
+  border-left: 3px solid var(--border);
+  padding-left: 10px;
+}
+
+.post-form {
+  margin-top: 12px;
+}
+
+.post-form.compact {
+  margin-top: 6px;
+}
+
+.post-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.char-count {
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.admin-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin: 8px 0 12px;
+}
+
+.admin-section {
+  margin-top: 24px;
+}
+
+.admin-section h2 {
+  font-size: 1.05rem;
+  color: var(--navy);
+  margin: 0 0 4px;
+}

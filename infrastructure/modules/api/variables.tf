@@ -19,6 +19,10 @@ variable "votes_table" {
   type = object({ name = string, arn = string })
 }
 
+variable "boards_table" {
+  type = object({ name = string, arn = string })
+}
+
 variable "origin_verify_secret" {
   type      = string
   sensitive = true

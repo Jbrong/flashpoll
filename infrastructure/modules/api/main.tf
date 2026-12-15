@@ -31,11 +31,15 @@ resource "aws_iam_role_policy" "lambda" {
       {
         Sid    = "Tables"
         Effect = "Allow"
+        # Transactions are authorised per item, so ConditionCheckItem covers their
+        # ConditionCheck parts; BatchGetItem is the boards' "do my voted cards still exist".
         Action = [
           "dynamodb:GetItem",
+          "dynamodb:BatchGetItem",
           "dynamodb:PutItem",
           "dynamodb:UpdateItem",
           "dynamodb:DeleteItem",
+          "dynamodb:ConditionCheckItem",
           "dynamodb:Query",
           "dynamodb:BatchWriteItem",
         ]
@@ -43,6 +47,7 @@ resource "aws_iam_role_policy" "lambda" {
           var.polls_table.arn,
           "${var.polls_table.arn}/index/admin_token_hash-index",
           var.votes_table.arn,
+          var.boards_table.arn,
         ]
       },
       {
@@ -71,6 +76,7 @@ resource "aws_lambda_function" "api" {
       APP_URL              = var.app_url
       POLLS_TABLE          = var.polls_table.name
       VOTES_TABLE          = var.votes_table.name
+      BOARDS_TABLE         = var.boards_table.name
       CORS_ORIGINS         = "" # same origin via CloudFront; no CORS in production
       CLIENT_IP_HEADER     = "CloudFront-Viewer-Address"
       ORIGIN_VERIFY_SECRET = var.origin_verify_secret
