@@ -23,5 +23,7 @@ variable "capacity" {
     admin_index_write = number
     votes_read        = number
     votes_write       = number
+    boards_read       = number
+    boards_write      = number
   })
 }

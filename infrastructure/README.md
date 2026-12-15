@@ -8,14 +8,15 @@ Cloudflare DNS ─▶ CloudFront ─┬─ /*      ─▶ S3 (private, Origin Ac
   (ACM cert,            │            + viewer-request function: SPA routing, www → apex
    security headers)    └─ /api/*  ─▶ Lambda function URL
                                        (FastAPI via Mangum, python3.13 arm64)
-                                          ─▶ DynamoDB: polls + votes (provisioned, TTL)
+                                          ─▶ DynamoDB: polls, votes, boards
+                                             (provisioned, TTL)
 ```
 
 | Module | What it creates |
 |---|---|
-| `modules/dynamodb` | `polls` and `votes` tables with TTL and the admin-token GSI |
+| `modules/dynamodb` | `polls`, `votes` and `boards` tables with TTL, and the polls admin-token GSI |
 | `modules/api` | Lambda, least-privilege IAM role, function URL, log group |
-| `modules/site` | S3 bucket, CloudFront distribution and function, ACM cert, DNS records, security headers |
+| `modules/site` | S3 bucket, CloudFront distribution and function, ACM cert, DNS records, security headers, the 2-second board snapshot cache |
 
 ### How requests reach the API safely
 
@@ -112,6 +113,15 @@ curl -sI https://flashpoll.dev/ | grep -i strict-transport   # HSTS header prese
 Then in a browser: create a poll, vote from a second browser, open the admin link, close
 and delete it.
 
+Retro boards (replace the ID with one you created):
+
+```bash
+B=https://flashpoll.dev/api/boards/<boardId>
+curl -sI $B | grep -iE 'cache-control|x-cache'     # public, max-age=2; a 2nd call within 2 s: Hit from cloudfront
+curl -sI $B/me | grep -i cache-control             # no-store
+curl -sI "$B?fresh=x1" | grep -i x-cache           # Miss from cloudfront
+```
+
 ---
 
 ## Day-to-day
@@ -122,6 +132,37 @@ and delete it.
 | Frontend code | `scripts/deploy_frontend.sh` |
 | Infrastructure | `terraform -chdir=infrastructure plan`, then `apply` |
 | API logs | `aws logs tail /aws/lambda/flashpoll-prod-api --follow` |
+
+## Staging
+
+A second copy of the stack at `staging.flashpoll.dev`, in its own Terraform **workspace**
+(state at `env:/staging/flashpoll/terraform.tfstate` in the same bucket). Every resource name
+carries the environment (`flashpoll-staging-*`), and a guard refuses to plan
+`environment = "staging"` in any workspace but `staging` (or prod outside `default`).
+
+Its DynamoDB tables are **on-demand**: the always-free 25 RCU / 25 WCU is account-wide and
+prod already uses 21 of it. A test session costs fractions of a cent, which still trips
+prod's first-cent budget alert. Destroy staging when you're done.
+
+```bash
+cp infrastructure/staging.tfvars.example infrastructure/staging.tfvars
+scripts/build_lambda.sh
+cd infrastructure
+terraform workspace select -or-create staging
+terraform plan -var-file=staging.tfvars -out terraform.out
+terraform apply terraform.out
+cd .. && scripts/deploy_frontend.sh          # uploads to the selected workspace's bucket
+```
+
+Back to prod: `terraform workspace select default`. To remove staging:
+
+```bash
+cd infrastructure
+terraform workspace select staging
+terraform destroy -var-file=staging.tfvars
+terraform workspace select default
+terraform workspace delete staging
+```
 
 ## Tearing down
 
@@ -139,7 +180,7 @@ The stack is built to run on AWS's **always-free** allowances, which never expir
 |---|---|---|
 | Lambda | 1M requests + 400,000 GB-seconds / month | One function, 512 MB, arm64 |
 | Lambda function URL | No charge beyond Lambda | Used instead of API Gateway, whose free tier is 12 months / sign-up credits only |
-| DynamoDB | 25 RCU + 25 WCU + 25 GB / region | **Provisioned** 21 RCU / 21 WCU total (on-demand is not covered) |
+| DynamoDB | 25 RCU + 25 WCU + 25 GB / region | **Provisioned** 21 RCU / 21 WCU total across polls, votes and boards (on-demand is not covered) |
 | CloudFront | 1 TB out + 10M requests + 2M function runs / month | Static assets cached at the edge |
 | CloudWatch Logs | 5 GB ingestion / month | 7-day retention, no access logs |
 | ACM, Budgets (first 2) | Free | |
@@ -163,6 +204,11 @@ Things to know:
   `dynamodb_billing_mode = "PAY_PER_REQUEST"` (pay per request, cents per thousand votes).
 - **Live results poll every 5 s**, so one open results page is ~720 requests/hour, against
   1M free Lambda requests a month.
+- **Retro boards poll every 5 s too, but through CloudFront's cache.** The snapshot is cached
+  for 2 s, so a board with 30 phones open costs about one Lambda call and one DynamoDB query
+  every 2 s, not 6 a second. Idle pages slow to once a minute and hidden tabs stop. If that's
+  still too much, raise `IDLE_REFRESH_MS` / `ACTIVE_REFRESH_MS` in
+  `frontend/src/lib/useBoardRefresh.ts`.
 - **New AWS accounts (created after 15 July 2025)** are on the credit-based Free plan, which
   ends after 6 months or when credits run out; the account then has to be upgraded to a paid
   plan to keep running. The always-free allowances above continue on the paid plan.
@@ -174,8 +220,9 @@ Things to know:
 
 ## Not here yet
 
-- **WAF** rate limits on votes and poll creation (Phase 3). Until then nothing caps request
-  volume except DynamoDB's provisioned capacity; the zero-spend budget alert is the tripwire.
+- **WAF** rate limits on votes and poll/board creation (Phase 3). Until then nothing caps
+  request volume except DynamoDB's provisioned capacity and the boards' per-IP and
+  per-participant write limits; the zero-spend budget alert is the tripwire.
 - CloudWatch alarms and dashboards (Phase 3).
 - CI/CD workflows (Phase 4).
 - The origin secret lives in Terraform state and the Lambda's environment. Moving it to

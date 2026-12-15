@@ -6,6 +6,11 @@ variable "domain_name" {
   type = string
 }
 
+variable "zone_name" {
+  description = "Cloudflare zone containing domain_name."
+  type        = string
+}
+
 variable "include_www" {
   type = bool
 }

@@ -32,3 +32,7 @@ output "polls_table" {
 output "votes_table" {
   value = module.data.votes_table.name
 }
+
+output "boards_table" {
+  value = module.data.boards_table.name
+}

@@ -10,6 +10,6 @@
 # Raise these only if you know the account's other tables leave room in the
 # always-free 25 RCU / 25 WCU per region.
 # dynamodb_capacity = {
-#   polls_read = 10, polls_write = 10, admin_index_read = 1, admin_index_write = 1,
-#   votes_read = 10, votes_write = 10,
+#   polls_read = 7, polls_write = 7, admin_index_read = 1, admin_index_write = 1,
+#   votes_read = 6, votes_write = 6, boards_read = 7, boards_write = 7,
 # }

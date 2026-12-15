@@ -1,0 +1,18 @@
+# Non-prod stage at staging.flashpoll.dev. Copy to staging.tfvars (git-ignored) and use it in
+# the "staging" workspace (see README.md, "Staging"):
+#   terraform workspace select -or-create staging
+#   terraform plan -var-file=staging.tfvars -out terraform.out
+environment = "staging"
+domain_name = "staging.flashpoll.dev"
+zone_name   = "flashpoll.dev"
+include_www = false
+
+# On-demand, so staging doesn't take a share of prod's always-free provisioned capacity
+# (25 RCU / 25 WCU for the whole account). A test session costs fractions of a cent, but it
+# is real spend: the prod budget's first-cent alert will email you. Destroy it when done.
+dynamodb_billing_mode     = "PAY_PER_REQUEST"
+table_deletion_protection = false
+log_retention_days        = 3
+
+# Leave unset: the prod stack's budget already watches the whole account.
+# budget_alert_email = ""

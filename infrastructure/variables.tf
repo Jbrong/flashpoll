@@ -5,7 +5,7 @@ variable "aws_region" {
 }
 
 variable "environment" {
-  description = "Environment name, used in resource names and tags."
+  description = "Environment name, used in resource names and tags. Must match the Terraform workspace: prod uses the default workspace, anything else a workspace of the same name."
   type        = string
   default     = "prod"
 }
@@ -14,6 +14,12 @@ variable "domain_name" {
   description = "Apex domain served by CloudFront. Must be an active zone in the Cloudflare account the API token can reach."
   type        = string
   default     = "flashpoll.dev"
+}
+
+variable "zone_name" {
+  description = "Cloudflare zone that holds domain_name. Defaults to domain_name; set it when domain_name is a subdomain (staging.flashpoll.dev in zone flashpoll.dev)."
+  type        = string
+  default     = ""
 }
 
 variable "include_www" {
@@ -52,14 +58,20 @@ variable "dynamodb_capacity" {
     admin_index_write = number
     votes_read        = number
     votes_write       = number
+    boards_read       = number
+    boards_write      = number
   })
+  # Retro boards' reads are mostly absorbed by CloudFront's 2-second snapshot cache
+  # (docs/spec.md, 6.6), so the 21/21 is split roughly evenly between polls, votes and boards.
   default = {
-    polls_read        = 10
-    polls_write       = 10
+    polls_read        = 7
+    polls_write       = 7
     admin_index_read  = 1
     admin_index_write = 1
-    votes_read        = 10
-    votes_write       = 10
+    votes_read        = 6
+    votes_write       = 6
+    boards_read       = 7
+    boards_write      = 7
   }
 }
 
