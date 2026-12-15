@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { MAX_NAME_LENGTH } from '../lib/displayName';
 
 interface NameControlProps {
@@ -7,11 +7,21 @@ interface NameControlProps {
   /** Open as a prompt (first visit, no name yet). */
   prompt: boolean;
   onDismissPrompt: () => void;
+  /** The board doesn't allow anonymous posts. */
+  required: boolean;
+  /** Id for the name input, so the page can focus it. */
+  inputId: string;
 }
 
 /** "Posting as Sam · Change". The name stays in this browser (docs/spec.md, 6.2). */
-export default function NameControl({ name, onSave, prompt, onDismissPrompt }: NameControlProps) {
-  const id = useId();
+export default function NameControl({
+  name,
+  onSave,
+  prompt,
+  onDismissPrompt,
+  required,
+  inputId: id,
+}: NameControlProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
   const open = editing || prompt;
@@ -50,9 +60,9 @@ export default function NameControl({ name, onSave, prompt, onDismissPrompt }: N
   return (
     <form className="name-form" onSubmit={save}>
       <label htmlFor={id}>
-        Your display name <span className="optional">(optional)</span>
+        Your display name {!required && <span className="optional">(optional)</span>}
       </label>
-      <p className="hint">Shown on posts that aren't anonymous. Saved only in this browser.</p>
+      <p className="hint">Shown on your cards and comments. Saved only in this browser.</p>
       <div className="name-row">
         <input
           id={id}
@@ -60,7 +70,7 @@ export default function NameControl({ name, onSave, prompt, onDismissPrompt }: N
           onChange={(e) => setDraft(e.target.value)}
           maxLength={MAX_NAME_LENGTH}
           autoComplete="nickname"
-          placeholder="e.g. Coach Sam"
+          placeholder="e.g. Alex"
         />
         <button type="submit" className="button">
           Save

@@ -36,7 +36,7 @@ describe('BoardAdminPage', () => {
     const user = userEvent.setup();
     await user.click(screen.getByLabelText('Sort by votes'));
     expect(screen.getAllByRole('article')[0]).toHaveTextContent('Low votes');
-    expect(screen.getAllByText('Anonymous')).toHaveLength(1);
+    expect(screen.queryByText('Anonymous')).not.toBeInTheDocument();
   });
 
   it('rejects a missing or invalid token', async () => {

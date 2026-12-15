@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import BoardCardItem from '../components/BoardCardItem';
-import BoardColumns from '../components/BoardColumns';
+import BoardColumns, { byVotes } from '../components/BoardColumns';
 import CopyField from '../components/CopyField';
 import ErrorMessage from '../components/ErrorMessage';
 import { ApiError, api, toError } from '../lib/api';
 import { formatDateTime } from '../lib/time';
-import type { AdminBoard, BoardCard, ExportFormat } from '../lib/types';
+import type { AdminBoard, ExportFormat } from '../lib/types';
 import { usePolling } from '../lib/usePolling';
 import { statusLine } from './BoardPage';
 import NotFoundPage from './NotFoundPage';
@@ -28,9 +28,6 @@ function download(text: string, filename: string, type: string) {
   link.remove();
   URL.revokeObjectURL(url);
 }
-
-export const byVotes = (cards: BoardCard[]) =>
-  [...cards].sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0));
 
 export default function BoardAdminPage() {
   // The token lives in the URL fragment so it is never sent to the server (docs/spec.md, 1.2).

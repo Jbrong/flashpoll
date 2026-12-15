@@ -1,6 +1,5 @@
 import { type FormEvent, useId, useState } from 'react';
 import { toError } from '../lib/api';
-import { MAX_NAME_LENGTH } from '../lib/displayName';
 import ErrorMessage from './ErrorMessage';
 
 export const MAX_TEXT = 280;
@@ -11,36 +10,33 @@ interface PostFormProps {
   submitLabel: string;
   allowAnonymous: boolean;
   name: string;
-  onNameChange: (name: string) => void;
+  /** Called when they try to post without a name on a board that needs one. */
+  onNameNeeded: () => void;
   onSubmit: (text: string, anonymous: boolean) => Promise<void>;
   onCancel?: () => void;
   compact?: boolean;
 }
 
-/** Text box for a new card or comment, with the anonymous option (docs/spec.md, 6.2). */
+/**
+ * Text box for a new card or comment (docs/spec.md, 6.2). Posts under their display name if they
+ * have one; otherwise anonymously, or, on boards that don't allow that, sends them to the name
+ * control at the top. That is the only place to set a name.
+ */
 export default function PostForm(props: PostFormProps) {
   const { allowAnonymous, name } = props;
   const id = useId();
   const [text, setText] = useState('');
-  // Until they tick or untick the box, post anonymously only if they haven't given a name.
-  const [anonymousChoice, setAnonymousChoice] = useState<boolean | null>(null);
-  const anonymous = anonymousChoice ?? !name.trim();
-  // Once shown, the name field stays while they type into it.
-  const [askedForName, setAskedForName] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
-  const postAnonymously = allowAnonymous && anonymous;
-  const needsName = !postAnonymously && !name.trim();
-  const showNameField = askedForName || (needsName && (anonymousChoice === false || !allowAnonymous));
+  const postAnonymously = allowAnonymous && !name.trim();
+  const needsName = !allowAnonymous && !name.trim();
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!text.trim()) return setError(new Error('Write something first.'));
     if (needsName) {
-      setAskedForName(true);
-      return setError(
-        new Error(allowAnonymous ? 'Add your name, or post anonymously.' : 'Add your name to post.'),
-      );
+      props.onNameNeeded();
+      return setError(new Error('Add your name at the top to post.'));
     }
     setBusy(true);
     setError(null);
@@ -69,37 +65,11 @@ export default function PostForm(props: PostFormProps) {
         aria-describedby={`${id}-count`}
       />
       <div className="post-meta">
-        {allowAnonymous ? (
-          <label className="checkbox inline">
-            <input
-              type="checkbox"
-              checked={anonymous}
-              onChange={(e) => {
-                setAnonymousChoice(e.target.checked);
-                if (!e.target.checked && !name.trim()) setAskedForName(true);
-              }}
-            />
-            Post anonymously
-          </label>
-        ) : (
-          <span />
-        )}
+        <span />
         <span id={`${id}-count`} className="hint char-count">
           {text.length}/{MAX_TEXT}
         </span>
       </div>
-      {showNameField && (
-        <div className="inline-name">
-          <label htmlFor={`${id}-name`}>Your name</label>
-          <input
-            id={`${id}-name`}
-            value={name}
-            onChange={(e) => props.onNameChange(e.target.value)}
-            maxLength={MAX_NAME_LENGTH}
-            autoComplete="nickname"
-          />
-        </div>
-      )}
       <ErrorMessage error={error} />
       <div className="actions tight">
         <button type="submit" className="button" disabled={busy}>

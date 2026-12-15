@@ -4,6 +4,10 @@ import { useMediaQuery } from '../lib/useMediaQuery';
 
 export const WIDE_QUERY = '(min-width: 768px)';
 
+/** Most votes first; ties (and hidden counts) keep posting order. */
+export const byVotes = (cards: BoardCard[]) =>
+  [...cards].sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0));
+
 interface BoardColumnsProps {
   columns: BoardColumn[];
   cards: BoardCard[];

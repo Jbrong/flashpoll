@@ -852,10 +852,6 @@ input.narrow {
   margin: 0;
 }
 
-.inline-name {
-  margin-top: 8px;
-}
-
 .admin-controls {
   display: flex;
   flex-wrap: wrap;

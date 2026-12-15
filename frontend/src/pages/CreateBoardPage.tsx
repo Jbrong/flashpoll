@@ -143,7 +143,7 @@ export default function CreateBoardPage() {
           value={form.title}
           onChange={update('title')}
           maxLength={200}
-          placeholder="Dec 13 Softball Clinic: what should we do differently?"
+          placeholder="Spring launch: what should we do differently next time?"
           autoFocus
         />
       </div>
@@ -158,7 +158,7 @@ export default function CreateBoardPage() {
           onChange={update('note')}
           maxLength={1000}
           rows={3}
-          placeholder="About the event, not people. No notes about individual players."
+          placeholder="About the work, not people. Keep it kind and specific."
         />
       </div>
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import BoardCardItem from '../components/BoardCardItem';
-import BoardColumns from '../components/BoardColumns';
+import BoardColumns, { byVotes } from '../components/BoardColumns';
 import CopyField from '../components/CopyField';
 import ErrorMessage from '../components/ErrorMessage';
 import NameControl from '../components/NameControl';
@@ -17,6 +17,8 @@ const STATUS_TEXT: Record<Exclude<BoardStatus, 'open'>, string> = {
   locked: 'Locked by the organizer. You can read the board but not change it.',
   closed: 'This board has closed.',
 };
+
+const NAME_INPUT_ID = 'display-name';
 
 export function statusLine(board: Board): string {
   return board.status === 'open' ? `Open · closes in ${timeUntil(board.expires_at)}` : STATUS_TEXT[board.status];
@@ -81,6 +83,11 @@ export default function BoardPage() {
     setNamePrompt(false);
     markNamePromptSeen();
   };
+  /** Open the name control at the top and put the cursor in it. */
+  const askForName = () => {
+    setNamePrompt(true);
+    requestAnimationFrame(() => document.getElementById(NAME_INPUT_ID)?.focus());
+  };
   const authorship = (anonymous: boolean) => ({
     anonymous,
     author_name: anonymous ? null : name.trim(),
@@ -118,13 +125,22 @@ export default function BoardPage() {
         </button>
       </div>
 
-      {open && <NameControl name={name} onSave={saveName} prompt={namePrompt} onDismissPrompt={dismissPrompt} />}
+      {open && (
+        <NameControl
+          name={name}
+          onSave={saveName}
+          prompt={namePrompt}
+          onDismissPrompt={dismissPrompt}
+          required={!board.allow_anonymous}
+          inputId={NAME_INPUT_ID}
+        />
+      )}
 
       <ErrorMessage error={actionError} />
 
       <BoardColumns
         columns={board.columns}
-        cards={board.cards}
+        cards={byVotes(board.cards)}
         renderCard={(card) => (
           <BoardCardItem
             mode="participant"
@@ -132,7 +148,7 @@ export default function BoardPage() {
             open={open}
             allowAnonymous={board.allow_anonymous}
             name={name}
-            onNameChange={saveName}
+            onNameNeeded={askForName}
             mine={mine.has(card.card_id)}
             voted={votes.has(card.card_id)}
             votesLeft={votesLeft}
@@ -165,7 +181,7 @@ export default function BoardPage() {
               submitLabel="Add card"
               allowAnonymous={board.allow_anonymous}
               name={name}
-              onNameChange={saveName}
+              onNameNeeded={askForName}
               onSubmit={async (text, anonymous) => {
                 const card = await api.addCard(board.board_id, {
                   column_id: column.id,

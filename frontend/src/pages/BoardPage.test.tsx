@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACTIVE_REFRESH_MS, IDLE_AFTER_MS, IDLE_REFRESH_MS } from '../lib/useBoardRefresh';
@@ -91,7 +91,7 @@ describe('BoardPage', () => {
     expect(localStorage.getItem('flashpoll.displayName')).toBe('Coach Sam');
 
     await user.type(screen.getByLabelText('Add a card to Keep'), 'More water breaks');
-    expect(screen.getByLabelText('Post anonymously')).not.toBeChecked();
+    expect(screen.queryByLabelText('Post anonymously')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add card' }));
 
     expect(await screen.findByText('More water breaks')).toBeInTheDocument();
@@ -107,8 +107,7 @@ describe('BoardPage', () => {
     expect(refetch.query.fresh).toBeTruthy();
   });
 
-  it('posts anonymously without sending a name', async () => {
-    localStorage.setItem('flashpoll.displayName', 'Sam');
+  it('posts anonymously when there is no name, with no byline on the card', async () => {
     const anonymousCard = card({ card_id: 'card0002', text: 'Too much waiting', author: null });
     const cards = [card()];
     const api = await open({
@@ -119,26 +118,58 @@ describe('BoardPage', () => {
       },
     });
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Skip' }));
     await user.type(screen.getByLabelText('Add a card to Keep'), 'Too much waiting');
-    await user.click(screen.getByLabelText('Post anonymously'));
     await user.click(screen.getByRole('button', { name: 'Add card' }));
-    await screen.findByText('Anonymous');
+    const posted = (await screen.findByText('Too much waiting')).closest('article')!;
+    expect(posted.querySelector('.card-byline')).toBeNull();
+    expect(screen.queryByText('Anonymous')).not.toBeInTheDocument();
     expect(api.requests.find((r) => r.method === 'POST')!.body).toMatchObject({
       author_name: null,
       anonymous: true,
     });
   });
 
-  it('requires a name when the board disallows anonymous posts', async () => {
+  it('sends you to the name at the top when the board needs one', async () => {
     const api = await open({ [`GET ${boardPath}`]: board({ allow_anonymous: false }) });
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Skip' }));
-    expect(screen.queryByLabelText('Post anonymously')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Add a card to Keep'), 'Hi');
     await user.click(screen.getByRole('button', { name: 'Add card' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Add your name to post.');
-    expect(screen.getByLabelText('Your name')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Add your name at the top to post.');
     expect(api.requests.some((r) => r.method === 'POST')).toBe(false);
+    // The only name field is the one at the top, opened and focused for them.
+    expect(screen.getAllByRole('textbox', { name: /name/i })).toHaveLength(1);
+    await waitFor(() => expect(screen.getByLabelText('Your display name')).toHaveFocus());
+  });
+
+  it('ranks cards by votes within each column', async () => {
+    const cards = [
+      card({ card_id: 'card0001', text: 'Low', votes: 1 }),
+      card({ card_id: 'card0002', text: 'High', votes: 3 }),
+      card({ card_id: 'card0003', text: 'Also low', votes: 1 }),
+    ];
+    await open({ [`GET ${boardPath}`]: () => board({ cards }) });
+    const texts = () => screen.getAllByRole('article').map((a) => a.querySelector('.card-text')!.textContent);
+    expect(texts()).toEqual(['High', 'Low', 'Also low']);
+
+    // The next refresh re-ranks.
+    cards[2] = { ...cards[2]!, votes: 4 };
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(texts()).toEqual(['Also low', 'High', 'Low']);
+  });
+
+  it('keeps posting order while vote counts are hidden', async () => {
+    await open({
+      [`GET ${boardPath}`]: board({
+        votes_hidden: true,
+        cards: [card({ text: 'First', votes: null }), card({ card_id: 'card0002', text: 'Second', votes: null })],
+      }),
+    });
+    expect(screen.getAllByRole('article').map((a) => a.querySelector('.card-text')!.textContent)).toEqual([
+      'First',
+      'Second',
+    ]);
   });
 
   it('votes and shows votes left, then removes the vote', async () => {
@@ -207,7 +238,7 @@ describe('BoardPage', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Comments (1)' }));
     expect(screen.getByText('Agreed')).toBeInTheDocument();
-    expect(screen.getAllByText('Anonymous')).toHaveLength(1);
+    expect(screen.queryByText('Anonymous')).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Add a comment'), 'Same here');
     await user.click(screen.getByRole('button', { name: 'Comment' }));

@@ -4,9 +4,6 @@ import type { BoardCard, BoardComment } from '../lib/types';
 import ErrorMessage from './ErrorMessage';
 import PostForm, { MAX_TEXT } from './PostForm';
 
-export const ANONYMOUS = 'Anonymous';
-
-const byline = (author: string | null) => author ?? ANONYMOUS;
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 interface ParticipantActions {
@@ -14,7 +11,7 @@ interface ParticipantActions {
   open: boolean;
   allowAnonymous: boolean;
   name: string;
-  onNameChange: (name: string) => void;
+  onNameNeeded: () => void;
   mine: boolean;
   voted: boolean;
   votesLeft: number;
@@ -81,11 +78,16 @@ export default function BoardCardItem(props: BoardCardItemProps) {
         </p>
       )}
 
-      <p className="card-byline">
-        <span>{byline(card.author)}</span>
-        {participant?.mine && <span className="tag">You</span>}
-        {card.edited && <span className="muted"> · edited</span>}
-      </p>
+      {/* Anonymous posts have no byline: only real names are shown. */}
+      {(card.author || participant?.mine || card.edited) && (
+        <p className="card-byline">
+          {card.author && <span>{card.author}</span>}
+          {participant?.mine && <span className="tag">You</span>}
+          {card.edited && (
+            <span className="muted">{card.author || participant?.mine ? ' · edited' : 'Edited'}</span>
+          )}
+        </p>
+      )}
 
       <div className="card-actions">
         {participant ? (
@@ -168,20 +170,22 @@ export default function BoardCardItem(props: BoardCardItemProps) {
             {card.comments.map((comment) => (
               <li key={comment.comment_id}>
                 <p className="comment-text">{comment.text}</p>
-                <p className="card-byline">
-                  <span>{byline(comment.author)}</span>
-                  {admin && (
-                    <button
-                      type="button"
-                      className="link-button danger-link"
-                      aria-label={`Delete comment: ${comment.text.slice(0, 40)}`}
-                      onClick={() => run(() => admin.onModerateComment(comment))}
-                      disabled={busy}
-                    >
-                      Delete
-                    </button>
-                  )}
-                </p>
+                {(comment.author || admin) && (
+                  <p className="card-byline">
+                    {comment.author && <span>{comment.author}</span>}
+                    {admin && (
+                      <button
+                        type="button"
+                        className="link-button danger-link"
+                        aria-label={`Delete comment: ${comment.text.slice(0, 40)}`}
+                        onClick={() => run(() => admin.onModerateComment(comment))}
+                        disabled={busy}
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
@@ -193,7 +197,7 @@ export default function BoardCardItem(props: BoardCardItemProps) {
               submitLabel="Comment"
               allowAnonymous={participant.allowAnonymous}
               name={participant.name}
-              onNameChange={participant.onNameChange}
+              onNameNeeded={participant.onNameNeeded}
               onSubmit={participant.onComment}
             />
           )}

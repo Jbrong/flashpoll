@@ -156,7 +156,7 @@ export default function CreatePollPage() {
           value={form.question}
           onChange={update('question')}
           maxLength={200}
-          placeholder="What should we have for lunch?"
+          placeholder="Which day works best for the team meeting?"
           autoFocus
         />
       </div>

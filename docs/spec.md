@@ -368,12 +368,17 @@ than poll IDs because the share link grants write access.
 
 - **Participant ID**: the same random per-browser `X-Voter-Token` polls use. The server only
   stores a per-board SHA-256 of it, as `owner` on cards/comments and as the participant item key.
-- **Display name**: optional, 1–40 characters, stored only in the browser and sent with each
-  card or comment that isn't anonymous.
+- **Display name**: optional, 1–40 characters, set only at the top of the board, stored only in
+  the browser and sent with each card or comment that isn't anonymous.
 - **Cards**: 1–280 characters of plain text (newlines allowed, other control characters
-  rejected). If the board allows anonymous cards, "Post anonymously" is available; otherwise a
-  display name is required. Participants can edit and delete their own cards while the board is open.
+  rejected). With a display name set, posts carry it. Without one, posts are anonymous if the
+  board allows it; otherwise a display name is required, and posting without one opens the name
+  field at the top. There is no separate "Post anonymously" option, and anonymous posts show no
+  byline on the board. Participants can edit and delete their own cards while the board is open.
 - **Comments**: 1–280 characters on any card, same anonymous rule. Comments can't be edited.
+- **Order**: cards are ranked by votes, highest first, within each column, re-ranked on every
+  refresh (done in the browser, so it adds no requests). Ties, and all cards while counts are
+  hidden, keep posting order.
 - **Votes**: up to the board's limit per participant, at most one per card, removable while the
   board is open. Votes on a card that is later deleted are given back.
 - **Anonymity**: an anonymous card or comment has `author: null` in every response and
