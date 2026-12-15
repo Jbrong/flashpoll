@@ -36,6 +36,18 @@ Think of it as the **Snapchat of polls** — fast, frictionless, and ephemeral.
 
 No account. No email. No friction.
 
+### 🧩 Retro boards
+
+Switch **Poll → Retro board** on the home page for a board where a small group posts short
+cards into columns (default *Keep / Change / Try Next Time / Needs*), comments and votes.
+
+- Set a title, an optional note, 2–6 columns, anonymous posts on/off, votes per person (1–10)
+  and expiry (7 / 14 / 30 days)
+- Participants open the share link on their phones, optionally give a display name, add,
+  edit and delete their own cards, comment, and vote. The board updates by itself.
+- The admin link locks the board, hides votes until locked, moderates, sorts by votes, exports
+  **CSV** or **Markdown**, and deletes the board on the spot.
+
 The full product and API spec lives in [`docs/spec.md`](docs/spec.md).
 
 ---
@@ -97,7 +109,7 @@ User → Cloudflare DNS → CloudFront → S3 (React frontend)
 ```
 flashpoll/
 ├── frontend/              # React + TypeScript + Vite single-page app
-│   ├── src/pages/         # Create, vote/results, admin pages
+│   ├── src/pages/         # Create, vote/results, admin pages; retro board pages
 │   ├── src/components/    # Shared UI (results bars, copy fields, layout)
 │   └── src/lib/           # API client, voter token, helpers
 ├── backend/               # Python API (FastAPI; runs on Lambda via Mangum)
@@ -173,10 +185,12 @@ CI/CD with GitHub Actions is planned for Phase 4.
 
 ## 📊 Data Model
 
-Two DynamoDB tables, both with TTL on `ttl`:
+Three DynamoDB tables, all with TTL on `ttl`:
 
 - **`flashpoll-polls`** — one item per poll: question, options, settings, live vote `counts`, `expires_at`, and `ttl` (= expiry + 24h grace). GSI on `admin_token_hash`.
 - **`flashpoll-votes`** — one marker per voter (hashed browser token or IP) to enforce vote control.
+- **`flashpoll-boards`** — one partition per retro board: settings, cards, comments, and
+  per-participant vote sets (keyed by a per-board hash of the browser token, never returned).
 
 Votes are counted atomically with a DynamoDB transaction, so reading results is a single `GetItem`. Details in [`docs/spec.md`](docs/spec.md#3-data-model-dynamodb).
 
