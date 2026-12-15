@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import AdminPage from './pages/AdminPage';
+import BoardPage from './pages/BoardPage';
 import CreateBoardPage from './pages/CreateBoardPage';
 import CreatePollPage from './pages/CreatePollPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -14,6 +15,7 @@ export default function App() {
         <Route path="p/:pollId" element={<PollPage />} />
         <Route path="admin" element={<AdminPage />} />
         <Route path="b/new" element={<CreateBoardPage />} />
+        <Route path="b/:boardId" element={<BoardPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

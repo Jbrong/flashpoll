@@ -1,0 +1,81 @@
+import { type FormEvent, useId, useState } from 'react';
+import { MAX_NAME_LENGTH } from '../lib/displayName';
+
+interface NameControlProps {
+  name: string;
+  onSave: (name: string) => void;
+  /** Open as a prompt (first visit, no name yet). */
+  prompt: boolean;
+  onDismissPrompt: () => void;
+}
+
+/** "Posting as Sam · Change". The name stays in this browser (docs/spec.md, 6.2). */
+export default function NameControl({ name, onSave, prompt, onDismissPrompt }: NameControlProps) {
+  const id = useId();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const open = editing || prompt;
+
+  function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    onSave(draft.trim());
+    setEditing(false);
+    onDismissPrompt();
+  }
+
+  if (!open) {
+    return (
+      <p className="name-control">
+        {name ? (
+          <>
+            Posting as <strong>{name}</strong>
+          </>
+        ) : (
+          'No display name set'
+        )}{' '}
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setDraft(name);
+            setEditing(true);
+          }}
+        >
+          {name ? 'Change' : 'Add name'}
+        </button>
+      </p>
+    );
+  }
+
+  return (
+    <form className="name-form" onSubmit={save}>
+      <label htmlFor={id}>
+        Your display name <span className="optional">(optional)</span>
+      </label>
+      <p className="hint">Shown on posts that aren't anonymous. Saved only in this browser.</p>
+      <div className="copy-row">
+        <input
+          id={id}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          maxLength={MAX_NAME_LENGTH}
+          autoComplete="nickname"
+          placeholder="e.g. Coach Sam"
+        />
+        <button type="submit" className="button">
+          Save
+        </button>
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => {
+            setEditing(false);
+            onDismissPrompt();
+          }}
+        >
+          {prompt && !editing ? 'Skip' : 'Cancel'}
+        </button>
+      </div>
+    </form>
+  );
+}
