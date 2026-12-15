@@ -237,7 +237,7 @@ function EditForm({
       <textarea id={id} value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_TEXT} rows={3} />
       <ErrorMessage error={error} />
       <div className="actions tight">
-        <button type="submit" className="button primary small" disabled={busy}>
+        <button type="submit" className="button small" disabled={busy}>
           Save
         </button>
         <button type="button" className="button secondary small" onClick={onCancel}>

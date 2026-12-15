@@ -102,7 +102,7 @@ export default function PostForm(props: PostFormProps) {
       )}
       <ErrorMessage error={error} />
       <div className="actions tight">
-        <button type="submit" className="button primary" disabled={busy}>
+        <button type="submit" className="button" disabled={busy}>
           {busy ? 'Posting…' : props.submitLabel}
         </button>
         {props.onCancel && (

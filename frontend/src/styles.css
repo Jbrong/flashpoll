@@ -635,6 +635,15 @@ input.narrow {
   margin-bottom: 8px;
 }
 
+.name-row {
+  display: flex;
+  gap: 8px;
+}
+
+.name-row input {
+  min-width: 0;
+}
+
 /* Columns: tabs on phones, a grid from 768px (see BoardColumns). */
 .tablist {
   display: flex;

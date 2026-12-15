@@ -53,7 +53,7 @@ export default function NameControl({ name, onSave, prompt, onDismissPrompt }: N
         Your display name <span className="optional">(optional)</span>
       </label>
       <p className="hint">Shown on posts that aren't anonymous. Saved only in this browser.</p>
-      <div className="copy-row">
+      <div className="name-row">
         <input
           id={id}
           value={draft}

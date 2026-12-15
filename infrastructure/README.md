@@ -117,9 +117,10 @@ Retro boards (replace the ID with one you created):
 
 ```bash
 B=https://flashpoll.dev/api/boards/<boardId>
-curl -sI $B | grep -iE 'cache-control|x-cache'     # public, max-age=2; a 2nd call within 2 s: Hit from cloudfront
-curl -sI $B/me | grep -i cache-control             # no-store
-curl -sI "$B?fresh=x1" | grep -i x-cache           # Miss from cloudfront
+H='curl -s -o /dev/null -D -'                      # GET, print headers (the API has no HEAD routes)
+$H $B | grep -iE 'cache-control|x-cache'           # public, max-age=2; again within 2 s: Hit from cloudfront
+$H -H 'X-Voter-Token: smoke-test-token-1234' $B/me | grep -i cache-control   # no-store
+$H "$B?fresh=x1" | grep -i x-cache                 # Miss from cloudfront
 ```
 
 ---
